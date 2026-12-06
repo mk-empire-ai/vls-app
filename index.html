@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VLS - Village Local Savings & Loan</title>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#f0f2f5;padding:12px}
+.header{background:#0b6e4f;color:white;padding:18px;border-radius:14px;text-align:center}
+.header h1{margin:0;font-size:22px}
+.header p{margin:5px 0 0;opacity:.9;font-size:13px}
+.card{background:white;padding:15px;border-radius:14px;margin-top:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+h2{margin:0 0 10px;font-size:18px;color:#0b6e4f}
+label{font-size:13px;font-weight:bold;display:block;margin-top:10px}
+input,select{width:100%;padding:11px;border:1px solid #ddd;border-radius:9px;margin-top:4px;font-size:15px}
+button{width:100%;padding:12px;border:0;border-radius:10px;background:#0b6e4f;color:white;font-weight:bold;font-size:15px;margin-top:12px;cursor:pointer}
+button.blue{background:#1a73e8}
+button.red{background:#d32f2f}
+button.gray{background:#666}
+.row{display:flex;gap:8px}
+.row button{flex:1}
+video,img#preview{width:100%;border-radius:10px;background:#000;margin-top:8px;max-height:220px;object-fit:cover}
+.member{border:1px solid #eee;padding:10px;border-radius:10px;margin-top:8px;display:flex;gap:10px;align-items:center}
+.member img{width:55px;height:55px;border-radius:50%;object-fit:cover;background:#ddd}
+.member b{font-size:14px}
+.member small{color:#666;font-size:12px}
+.badge{display:inline-block;background:#e8f5e9;color:#0b6e4f;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:bold}
+.stats{display:flex;gap:8px;text-align:center}
+.stat{flex:1;background:#e8f5e9;padding:10px;border-radius:10px}
+.stat b{font-size:18px;display:block}
+.stat span{font-size:11px;color:#555}
+.hidden{display:none}
+.tabs{display:flex;gap:8px;margin-top:12px}
+.tabs button{background:#ddd;color:#333}
+.tabs button.active{background:#0b6e4f;color:white}
+/* LOCK SCREEN */
+#lock{position:fixed;inset:0;background:#0b6e4f;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px}
+.lock-box{background:white;width:100%;max-width:360px;padding:22px;border-radius:16px;text-align:center}
+.lock-box h1{color:#0b6e4f;margin:0;font-size:22px}
+.lock-box p{color:#666;font-size:13px}
+</style>
+</head>
+<body>
+
+<!-- PASSWORD LOCK -->
+<div id="lock">
+<div class="lock-box">
+<h1>🔒 VLS</h1>
+<p>Village Local Savings & Loan<br>Enter password to continue</p>
+<input id="passInput" type="password" placeholder="Enter password" style="text-align:center;font-size:18px;letter-spacing:2px">
+<button onclick="unlock()">Unlock App</button>
+<p id="passError" style="color:red;display:none">Wrong password! Try again.</p>
+<p style="font-size:11px;color:#999">Hint for you: VLS2026</p>
+</div>
+</div>
+
+<div class="header">
+<h1>VLS - Village Local Savings & Loan</h1>
+<p>Save Together • Grow Together • Borrow Together</p>
+<button onclick="lockApp()" style="background:#084d36;width:auto;padding:7px 14px;font-size:12px;margin-top:8px">🔒 Lock App</button>
+</div>
+
+<div class="card stats">
+<div class="stat"><b id="totalMembers">0</b><span>Members</span></div>
+<div class="stat"><b id="totalSavings">0</b><span>Total Savings</span></div>
+<div class="stat"><b id="totalLoans">0</b><span>Active Loans</span></div>
+</div>
+
+<div class="tabs">
+<button id="tabAdd" class="active" onclick="showTab('add')">+ Add Member</button>
+<button id="tabList" onclick="showTab('list')">Members</button>
+<button id="tabMoney" onclick="showTab('money')">Savings / Loan</button>
+</div>
+
+<div id="page-add" class="card">
+<h2>Register New Member</h2>
+<label>Full Name</label>
+<input id="name" placeholder="e.g. Mukasa John">
+<label>Phone Number</label>
+<input id="phone" placeholder="e.g. 0772 123456" type="tel">
+<label>ID Type</label>
+<select id="idType" onchange="toggleNIN()">
+<option value="NIN">NIN - National ID</option>
+<option value="Passport">Passport</option>
+<option value="Driving Permit">Driving Permit</option>
+<option value="Voter ID">Voter ID / Village ID</option>
+<option value="None">No ID Yet</option>
+</select>
+<div id="ninBox">
+<label id="ninLabel">NIN Number</label>
+<input id="nin" placeholder="e.g. CM12345678ABCD">
+</div>
+<label>Next of Kin</label>
+<input id="kin" placeholder="Name of next of kin">
+<label>Member Photo - Camera</label>
+<div class="row">
+<button type="button" class="blue" onclick="startCamera()">📷 Open Camera</button>
+<button type="button" class="gray" onclick="stopCamera()">Stop</button>
+</div>
+<video id="video" autoplay playsinline class="hidden"></video>
+<button type="button" class="blue hidden" id="snapBtn" onclick="takePhoto()">📸 Take Photo</button>
+<img id="preview" class="hidden">
+<input type="file" accept="image/*" onchange="uploadPhoto(event)" style="margin-top:8px">
+<small style="color:#666">Or choose photo from gallery above.</small>
+<button onclick="saveMember()">✅ Save Member</button>
+</div>
+
+<div id="page-list" class="card hidden">
+<h2>All Members</h2>
+<input id="search" placeholder="Search by name or NIN..." oninput="render()">
+<div id="list"></div>
+<button class="red" onclick="clearAll()">Delete All Data</button>
+</div>
+
+<div id="page-money" class="card hidden">
+<h2>Savings & Loan</h2>
+<label>Select Member</label>
+<select id="memberSelect"></select>
+<label>Amount (UGX)</label>
+<input id="amount" type="number" placeholder="e.g. 50000">
+<div class="row">
+<button onclick="addMoney('savings')">💰 Add Savings</button>
+<button class="blue" onclick="addMoney('loan')">💸 Give Loan</button>
+</div>
+<button class="gray" onclick="addMoney('repay')">✅ Repay Loan</button>
+<div id="moneyLog" style="margin-top:10px;font-size:13px"></div>
+</div>
+
+<script>
+const APP_PASSWORD = "VLS2026";
+function unlock(){
+  let p = document.getElementById('passInput').value;
+  if(p === APP_PASSWORD){
+    document.getElementById('lock').style.display='none';
+    sessionStorage.setItem('vls_unlocked','yes');
+  } else {
+    document.getElementById('passError').style.display='block';
+    document.getElementById('passInput').value='';
+  }
+}
+function lockApp(){
+  sessionStorage.removeItem('vls_unlocked');
+  document.getElementById('lock').style.display='flex';
+  document.getElementById('passInput').value='';
+}
+if(sessionStorage.getItem('vls_unlocked')==='yes'){ document.getElementById('lock').style.display='none'; }
+document.getElementById('passInput').addEventListener('keypress',function(e){ if(e.key==='Enter') unlock(); });
+
+let members = JSON.parse(localStorage.getItem('vls_members')||'[]');
+let photoData = '';
+let stream = null;
+function toggleNIN(){
+  let t = document.getElementById('idType').value;
+  document.getElementById('ninLabel').innerText = t + ' Number';
+  document.getElementById('ninBox').style.display = t==='None' ? 'none':'block';
+}
+function showTab(t){
+  ['add','list','money'].forEach(x=>{
+    document.getElementById('page-'+x).classList.toggle('hidden', x!==t);
+    document.getElementById('tab'+x.charAt(0).toUpperCase()+x.slice(1)).classList.toggle('active', x===t);
+  });
+  render();
+}
+async function startCamera(){
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});
+    let v=document.getElementById('video');
+    v.srcObject=stream; v.classList.remove('hidden');
+    document.getElementById('snapBtn').classList.remove('hidden');
+  }catch(e){ alert('Camera blocked. Allow camera permission or use Gallery.'); }
+}
+function stopCamera(){ if(stream){stream.getTracks().forEach(t=>t.stop());} document.getElementById('video').classList.add('hidden'); }
+function takePhoto(){
+  let v=document.getElementById('video');
+  let c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight;
+  c.getContext('2d').drawImage(v,0,0);
+  photoData=c.toDataURL('image/jpeg',0.7);
+  let p=document.getElementById('preview'); p.src=photoData; p.classList.remove('hidden');
+  stopCamera();
+}
+function uploadPhoto(e){
+  let r=new FileReader(); r.onload=()=>{ photoData=r.result; let p=document.getElementById('preview'); p.src=photoData; p.classList.remove('hidden'); }; r.readAsDataURL(e.target.files[0]);
+}
+function saveMember(){
+  let name=document.getElementById('name').value.trim();
+  let phone=document.getElementById('phone').value.trim();
+  let idType=document.getElementById('idType').value;
+  let nin=document.getElementById('nin').value.trim();
+  let kin=document.getElementById('kin').value.trim();
+  if(!name) return alert('Enter full name');
+  if(idType!=='None' && !nin) return alert('Enter '+idType+' number');
+  members.push({name,phone,idType,nin,kin,photo:photoData,savings:0,loan:0,date:new Date().toLocaleDateString()});
+  localStorage.setItem('vls_members',JSON.stringify(members));
+  alert('Saved: '+name);
+  ['name','phone','nin','kin'].forEach(id=>document.getElementById(id).value='');
+  photoData=''; document.getElementById('preview').classList.add('hidden');
+  render(); showTab('list');
+}
+function render(){
+  let q=(document.getElementById('search')?.value||'').toLowerCase();
+  let list=document.getElementById('list'); list.innerHTML='';
+  let sel=document.getElementById('memberSelect'); sel.innerHTML='';
+  let ts=0, tl=0;
+  members.forEach((m,i)=>{
+    ts+=m.savings; tl+=m.loan;
+    sel.innerHTML+=`<option value="${i}">${m.name} - ${m.savings} UGX</option>`;
+    if(q && !(m.name.toLowerCase().includes(q)||m.nin.toLowerCase().includes(q))) return;
+    list.innerHTML+=`<div class="member"><img src="${m.photo||'https://via.placeholder.com/100'}"><div style="flex:1"><b>${m.name}</b><br><small>${m.idType}: ${m.nin||'N/A'} • ${m.phone}</small><br><span class="badge">Sav: ${m.savings.toLocaleString()} UGX</span> <span class="badge" style="background:#ffebee;color:#c62828">Loan: ${m.loan.toLocaleString()} UGX</span></div><button style="width:auto;padding:6px 10px;background:#d32f2f" onclick="del(${i})">X</button></div>`;
+  });
+  document.getElementById('totalMembers').innerText=members.length;
+  document.getElementById('totalSavings').innerText=ts.toLocaleString();
+  document.getElementById('totalLoans').innerText=tl.toLocaleString();
+}
+function addMoney(type){
+  let idx=document.getElementById('memberSelect').value;
+  let amt=parseInt(document.getElementById('amount').value);
+  if(idx===''||!amt) return alert('Select member & amount');
+  let m=members[idx];
+  if(type==='savings') m.savings+=amt;
+  if(type==='loan') m.loan+=amt;
+  if(type==='repay') m.loan=Math.max(0,m.loan-amt);
+  localStorage.setItem('vls_members',JSON.stringify(members));
+  document.getElementById('moneyLog').innerHTML=`✅ ${type} ${amt.toLocaleString()} UGX for ${m.name}. Now Savings: ${m.savings}, Loan: ${m.loan}`;
+  document.getElementById('amount').value=''; render();
+}
+function del(i){ if(confirm('Delete '+members[i].name+'?')){ members.splice(i,1); localStorage.setItem('vls_members',JSON.stringify(members)); render(); } }
+function clearAll(){ if(confirm('Delete ALL members?')){ members=[]; localStorage.removeItem('vls_members'); render(); } }
+render();
+</script>
+</body>
+</html>
